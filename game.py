@@ -2,6 +2,8 @@
 
 import math
 import arcade
+from arcade.experimental import Shadertoy   # ⬅ для шейдерного режима
+from pathlib import Path
 
 from settings import (
     SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_TITLE, BACKGROUND_COLOR,
@@ -15,6 +17,7 @@ from settings import (
     SLASH_LIFETIME,
     CAMERA_ZOOM, VISIBILITY_RADIUS,
     CONTROL_MODE, MOUSE_DEADZONE, MOUSE_SLOW_RADIUS,
+    FOG_MODE, SHADER_RAY_SAMPLES,          # ⬅ новое
 )
 from maps import CASTLE_MAP, MAP_HEIGHT, MAP_WIDTH
 from textures import (
@@ -43,7 +46,29 @@ class Game(arcade.Window):
         self.keys_pressed = set()
         self.mouse_screen_x = SCREEN_WIDTH / 2
         self.mouse_screen_y = SCREEN_HEIGHT / 2
+
+        # --- Шейдерный туман ---
+        self.shadertoy = None
+        self.channel_walls = None
+        self.channel_scene = None
+        if FOG_MODE == "shader":
+            self.load_shader()
+
         self.setup()
+
+    def load_shader(self):
+        shader_path = Path("shaders/fog.glsl")
+        window_size = self.get_size()
+        self.shadertoy = Shadertoy.create_from_file(window_size, shader_path)
+
+        self.channel_walls = self.shadertoy.ctx.framebuffer(
+            color_attachments=[self.shadertoy.ctx.texture(window_size, components=4)]
+        )
+        self.channel_scene = self.shadertoy.ctx.framebuffer(
+            color_attachments=[self.shadertoy.ctx.texture(window_size, components=4)]
+        )
+        self.shadertoy.channel_0 = self.channel_walls.color_attachments[0]
+        self.shadertoy.channel_1 = self.channel_scene.color_attachments[0]
 
     # ---------- Инициализация ----------
     def setup(self):
@@ -242,7 +267,7 @@ class Game(arcade.Window):
 
         self.player.update_cooldowns(delta_time)
         self.player.update_animation(delta_time, moving)
-        self.player.update_shoulders(delta_time)   # ⬅ обновление плеч
+        self.player.update_shoulders(delta_time)
 
         for fx in list(self.scene["Effects"]):
             fx.lifetime -= delta_time
@@ -264,7 +289,7 @@ class Game(arcade.Window):
 
         self.camera.position = self.player.position
 
-    # ---------- Туман ----------
+    # ---------- Tile-туман (для слабых ПК) ----------
     def _has_los(self, x0, y0, x1, y1):
         dx = abs(x1 - x0)
         dy = abs(y1 - y0)
@@ -303,7 +328,7 @@ class Game(arcade.Window):
                     visible.add((tx, ty))
         return visible
 
-    def draw_fog(self):
+    def draw_fog_tile(self):
         cam_x = self.camera.position.x
         cam_y = self.camera.position.y
         zoom = self.camera.zoom
@@ -347,11 +372,40 @@ class Game(arcade.Window):
     def on_draw(self):
         self.clear()
 
-        self.camera.use()
-        self.scene.draw()
-        self.draw_fog()
-        self.player.draw_shoulders()   # ⬅ плечи поверх всего
+        if FOG_MODE == "shader" and self.shadertoy is not None:
+            # 1. Стены в channel 0 (для окклюзии)
+            self.channel_walls.use()
+            self.channel_walls.clear(color=(0, 0, 0, 0))
+            self.camera.use()
+            self.scene["Walls"].draw()
 
+            # 2. Вся сцена в channel 1
+            self.channel_scene.use()
+            self.channel_scene.clear(color=(0, 0, 0, 0))
+            self.camera.use()
+            self.scene.draw()
+            self.player.draw_shoulders()
+
+            # 3. Шейдер на экран
+            self.use()
+            self.clear()
+
+            cam = self.camera.position
+            zoom = self.camera.zoom
+            screen_x = (self.player.center_x - cam.x) * zoom + SCREEN_WIDTH / 2
+            screen_y = (self.player.center_y - cam.y) * zoom + SCREEN_HEIGHT / 2
+
+            self.shadertoy.program['lightPosition'] = (screen_x, screen_y)
+            self.shadertoy.program['lightSize'] = VISIBILITY_RADIUS * TILE_SIZE * zoom
+            self.shadertoy.render()
+
+        else:  # tile-режим
+            self.camera.use()
+            self.scene.draw()
+            self.draw_fog_tile()
+            self.player.draw_shoulders()
+
+        # UI
         self.gui_camera.use()
         draw_hp_bar(self.player)
         if ENEMIES_ENABLED:
