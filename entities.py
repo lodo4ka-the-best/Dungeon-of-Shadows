@@ -33,7 +33,7 @@ class Player(arcade.Sprite):
         self.right_flex = 0.0
         self._set_circular_hitbox()
 
-    # ---------- Хитбокс тела (единственное, что сталкивается) ----------
+    # Хитбокс тела (единственное, что сталкивается)
     def _set_circular_hitbox(self):
         """
         Круглый хитбокс из 16 точек.
@@ -48,7 +48,7 @@ class Player(arcade.Sprite):
             points.append((math.cos(a) * r, math.sin(a) * r))
         self.hit_box = HitBox(points)
 
-    # ---------- Анимация ----------
+    # Анимация
     def update_animation(self, delta_time: float, moving: bool):
         if not moving:
             if self.texture is not self.frames[0]:
@@ -65,7 +65,7 @@ class Player(arcade.Sprite):
             self.texture = self.frames[1 + self._walk_frame]
             self._set_circular_hitbox()
 
-    # ---------- Плечи: визуальная логика (без физики) ----------
+    # Плечи: визуальная логика (без физики)
     def update_shoulders(self, delta_time: float):
         """
         Для каждого плеча ищем минимальный flex (0..SHOULDER_FLEX_MAX),
@@ -103,7 +103,7 @@ class Player(arcade.Sprite):
         sy = self.center_y + math.sin(angle) * SHOULDER_RADIUS
         return sx, sy
 
-    # ---------- Проверка «точка в стене» (только для визуала плеч) ----------
+    # Проверка «точка в стене» (только для визуала плеч)
     def _circle_hits_wall(self, x, y, r):
         for deg in (0, 45, 90, 135, 180, 225, 270, 315):
             rad = math.radians(deg)
@@ -118,7 +118,7 @@ class Player(arcade.Sprite):
             return True
         return CASTLE_MAP[MAP_HEIGHT - 1 - ty][tx] == "#"
 
-    # ---------- Отрисовка плеч ----------
+    # Отрисовка плеч
     def get_shoulder_pos(self, side):
         name = "left" if side == -1 else "right"
         flex = getattr(self, f"{name}_flex")
@@ -131,7 +131,7 @@ class Player(arcade.Sprite):
             arcade.draw_circle_filled(sx, sy, SHOULDER_DRAW_RADIUS, (120, 130, 145, 255))
             arcade.draw_circle_outline(sx, sy, SHOULDER_DRAW_RADIUS, (60, 70, 85, 255), 2)
 
-    # ---------- Бой / здоровье ----------
+    # Бой / здоровье
     def can_attack(self) -> bool:
         return self.attack_cooldown <= 0
 
@@ -146,7 +146,7 @@ class Player(arcade.Sprite):
     def is_dead(self) -> bool:
         return self.health <= 0
 
-    # ---------- Поворот ----------
+    # Поворот
     def rotate_towards(self, target_angle: float, delta_time: float, turn_speed: float):
         diff = (target_angle - self.angle + 180) % 360 - 180
         max_step = turn_speed * delta_time
