@@ -45,7 +45,7 @@ class Game(arcade.Window):
         self.mouse_screen_y = SCREEN_HEIGHT / 2
         self.setup()
 
-    # ---------- Инициализация ----------
+    # Инициализация
     def setup(self):
         self.scene = arcade.Scene()
         self.scene.add_sprite_list("Floor")
@@ -98,7 +98,7 @@ class Game(arcade.Window):
                 elif ch == "P":
                     self.player_start = (col_idx, row_idx)
 
-    # ---------- Ввод ----------
+    # Ввод
     def on_key_press(self, key, modifiers):
         if self.game_over or self.victory:
             if key == arcade.key.R:
@@ -127,7 +127,7 @@ class Game(arcade.Window):
         if button == arcade.MOUSE_BUTTON_LEFT:
             self.attack()
 
-    # ---------- Атака ----------
+    # Атака
     def attack(self):
         if not self.player.can_attack():
             return
@@ -167,14 +167,14 @@ class Game(arcade.Window):
         for e in to_remove:
             e.remove_from_sprite_lists()
 
-    # ---------- Мышь -> мир ----------
+    # Мышь -> мир
     def _mouse_world_pos(self):
         cam = self.camera.position
         wx = cam.x + (self.mouse_screen_x - SCREEN_WIDTH / 2) / self.camera.zoom
         wy = cam.y + (self.mouse_screen_y - SCREEN_HEIGHT / 2) / self.camera.zoom
         return wx, wy
 
-    # ---------- Логика ----------
+    # Логика
     def on_update(self, delta_time):
         if self.game_over or self.victory:
             return
@@ -242,7 +242,7 @@ class Game(arcade.Window):
 
         self.player.update_cooldowns(delta_time)
         self.player.update_animation(delta_time, moving)
-        self.player.update_shoulders(delta_time)   # ⬅ обновление плеч
+        self.player.update_shoulders(delta_time)
 
         for fx in list(self.scene["Effects"]):
             fx.lifetime -= delta_time
@@ -264,7 +264,7 @@ class Game(arcade.Window):
 
         self.camera.position = self.player.position
 
-    # ---------- Туман ----------
+    # Туман
     def _has_los(self, x0, y0, x1, y1):
         dx = abs(x1 - x0)
         dy = abs(y1 - y0)
@@ -343,14 +343,14 @@ class Game(arcade.Window):
                     (0, 0, 0, alpha),
                 )
 
-    # ---------- Отрисовка ----------
+    # Отрисовка
     def on_draw(self):
         self.clear()
 
         self.camera.use()
         self.scene.draw()
         self.draw_fog()
-        self.player.draw_shoulders()   # ⬅ плечи поверх всего
+        self.player.draw_shoulders()
 
         self.gui_camera.use()
         draw_hp_bar(self.player)
