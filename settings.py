@@ -84,7 +84,7 @@ SHOULDER_FLEX_STEP = 5        # шаг перебора углов при пои
 # ---- Режим тумана войны ----
 # "shader" — Ray-casting Shadows на GPU (качественно, но тяжелее)
 # "tile"   — старый tile-based туман (для слабых ПК)
-FOG_MODE = "tile"
+FOG_MODE = "shader"
 
 # Сколько сэмплов делает шейдер на пиксель (больше = качественнее, но тяжелее)
 SHADER_RAY_SAMPLES = 300

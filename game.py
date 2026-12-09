@@ -2,8 +2,9 @@
 
 import math
 import arcade
-from arcade.experimental import Shadertoy   # ⬅ для шейдерного режима
+from arcade.experimental import Shadertoy  # ⬅ для шейдерного режима
 from pathlib import Path
+from shadows import draw_shadows
 
 from settings import (
     SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_TITLE, BACKGROUND_COLOR,
@@ -17,7 +18,7 @@ from settings import (
     SLASH_LIFETIME,
     CAMERA_ZOOM, VISIBILITY_RADIUS,
     CONTROL_MODE, MOUSE_DEADZONE, MOUSE_SLOW_RADIUS,
-    FOG_MODE, SHADER_RAY_SAMPLES,          # ⬅ новое
+    FOG_MODE, SHADER_RAY_SAMPLES,  # ⬅ новое
 )
 from maps import CASTLE_MAP, MAP_HEIGHT, MAP_WIDTH
 from textures import (
@@ -30,10 +31,26 @@ from ui import (
 )
 
 HINT_TEXT = {
-    "wasd":   "WASD/стрелки — движение   |   SPACE или ЛКМ — удар",
-    "mouse":  "Мышь — движение и прицел   |   ЛКМ или SPACE — удар",
+    "wasd": "WASD/стрелки — движение   |   SPACE или ЛКМ — удар",
+    "mouse": "Мышь — движение и прицел   |   ЛКМ или SPACE — удар",
     "hybrid": "WASD — движение   |   Мышь — прицел   |   ЛКМ или SPACE — удар",
 }
+
+
+class GameView(arcade.View):
+    def on_draw(self):
+        self.clear()
+        with self.camera.activate():
+            self.floor_list.draw()  # 1. пол
+            draw_shadows(  # 2. тени — ДО стен
+                player_pos=(self.player.center_x, self.player.center_y),
+                rect_walls=self.wall_list,  # ← ваше имя SpriteList стен
+                color=(0, 0, 0, 200),
+            )
+            self.wall_list.draw()  # 3. стены (перекроют свою тень)
+            self.player_list.draw()
+            self.enemy_list.draw()
+        # 4. UI рисуется без камеры, тени его не затронут
 
 
 class Game(arcade.Window):
