@@ -3,6 +3,8 @@
 import math
 import arcade
 
+from shadows import draw_shadows
+
 from settings import (
     SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_TITLE, BACKGROUND_COLOR,
     TILE_SIZE,
@@ -13,10 +15,10 @@ from settings import (
     PLAYER_ATTACK_COOLDOWN, PLAYER_KNOCKBACK,
     ENEMY_CONTACT_DAMAGE, ENEMY_DAMAGE_COOLDOWN,
     SLASH_LIFETIME,
-    CAMERA_ZOOM, VISIBILITY_RADIUS,
+    CAMERA_ZOOM,
     CONTROL_MODE, MOUSE_DEADZONE, MOUSE_SLOW_RADIUS,
 )
-from maps import CASTLE_MAP, MAP_HEIGHT, MAP_WIDTH
+from maps import CASTLE_MAP, MAP_HEIGHT
 from textures import (
     FLOOR_TEX, WALL_TEX, KNIGHT_FRAMES, ENEMY_TEX, SLASH_TEX,
 )
@@ -25,6 +27,8 @@ from ui import (
     draw_hp_bar, draw_enemies_left, draw_hints,
     draw_minimap, draw_overlay,
 )
+
+SHADOW_COLOR = (0, 0, 0, 200)
 
 HINT_TEXT = {
     "wasd":   "WASD/стрелки — движение   |   SPACE или ЛКМ — удар",
@@ -43,6 +47,7 @@ class Game(arcade.Window):
         self.keys_pressed = set()
         self.mouse_screen_x = SCREEN_WIDTH / 2
         self.mouse_screen_y = SCREEN_HEIGHT / 2
+
         self.setup()
 
     # Инициализация
@@ -174,7 +179,24 @@ class Game(arcade.Window):
         wy = cam.y + (self.mouse_screen_y - SCREEN_HEIGHT / 2) / self.camera.zoom
         return wx, wy
 
-    # Логика
+    # ---------- Общий ввод WASD ----------
+    def _wasd_vector(self):
+        vx = vy = 0.0
+        if arcade.key.A in self.keys_pressed or arcade.key.LEFT in self.keys_pressed:
+            vx -= 1.0
+        if arcade.key.D in self.keys_pressed or arcade.key.RIGHT in self.keys_pressed:
+            vx += 1.0
+        if arcade.key.W in self.keys_pressed or arcade.key.UP in self.keys_pressed:
+            vy += 1.0
+        if arcade.key.S in self.keys_pressed or arcade.key.DOWN in self.keys_pressed:
+            vy -= 1.0
+        if vx or vy:
+            norm = math.hypot(vx, vy)
+            vx /= norm
+            vy /= norm
+        return vx, vy
+
+    # ---------- Логика ----------
     def on_update(self, delta_time):
         if self.game_over or self.victory:
             return
@@ -197,18 +219,8 @@ class Game(arcade.Window):
                 moving = True
 
         elif CONTROL_MODE == "hybrid":
-            if arcade.key.A in self.keys_pressed or arcade.key.LEFT in self.keys_pressed:
-                vx -= 1.0
-            if arcade.key.D in self.keys_pressed or arcade.key.RIGHT in self.keys_pressed:
-                vx += 1.0
-            if arcade.key.W in self.keys_pressed or arcade.key.UP in self.keys_pressed:
-                vy += 1.0
-            if arcade.key.S in self.keys_pressed or arcade.key.DOWN in self.keys_pressed:
-                vy -= 1.0
+            vx, vy = self._wasd_vector()
             if vx or vy:
-                norm = math.hypot(vx, vy)
-                vx /= norm
-                vy /= norm
                 moving = True
 
             mx, my = self._mouse_world_pos()
@@ -218,18 +230,8 @@ class Game(arcade.Window):
                 rotation_target = TURN_ANGLE_SIGN * math.degrees(math.atan2(ddy, ddx))
 
         else:  # "wasd"
-            if arcade.key.A in self.keys_pressed or arcade.key.LEFT in self.keys_pressed:
-                vx -= 1.0
-            if arcade.key.D in self.keys_pressed or arcade.key.RIGHT in self.keys_pressed:
-                vx += 1.0
-            if arcade.key.W in self.keys_pressed or arcade.key.UP in self.keys_pressed:
-                vy += 1.0
-            if arcade.key.S in self.keys_pressed or arcade.key.DOWN in self.keys_pressed:
-                vy -= 1.0
+            vx, vy = self._wasd_vector()
             if vx or vy:
-                norm = math.hypot(vx, vy)
-                vx /= norm
-                vy /= norm
                 moving = True
                 rotation_target = TURN_ANGLE_SIGN * math.degrees(math.atan2(vy, vx))
 
@@ -264,94 +266,28 @@ class Game(arcade.Window):
 
         self.camera.position = self.player.position
 
-    # Туман
-    def _has_los(self, x0, y0, x1, y1):
-        dx = abs(x1 - x0)
-        dy = abs(y1 - y0)
-        sx = 1 if x0 < x1 else -1
-        sy = 1 if y0 < y1 else -1
-        err = dx - dy
-        x, y = x0, y0
-        while (x, y) != (x1, y1):
-            e2 = 2 * err
-            if e2 > -dy:
-                err -= dy
-                x += sx
-            if e2 < dx:
-                err += dx
-                y += sy
-            if (x, y) != (x1, y1):
-                if not (0 <= x < MAP_WIDTH and 0 <= y < MAP_HEIGHT):
-                    return False
-                if CASTLE_MAP[MAP_HEIGHT - 1 - y][x] == "#":
-                    return False
-        return True
-
-    def compute_visible_tiles(self):
-        px = int(self.player.center_x // TILE_SIZE)
-        py = int(self.player.center_y // TILE_SIZE)
-        R = VISIBILITY_RADIUS
-        visible = set()
-        for dy in range(-R, R + 1):
-            for dx in range(-R, R + 1):
-                if dx * dx + dy * dy > R * R:
-                    continue
-                tx, ty = px + dx, py + dy
-                if not (0 <= tx < MAP_WIDTH and 0 <= ty < MAP_HEIGHT):
-                    continue
-                if self._has_los(px, py, tx, ty):
-                    visible.add((tx, ty))
-        return visible
-
-    def draw_fog(self):
-        cam_x = self.camera.position.x
-        cam_y = self.camera.position.y
-        zoom = self.camera.zoom
-        half_w = (SCREEN_WIDTH / 2) / zoom + TILE_SIZE
-        half_h = (SCREEN_HEIGHT / 2) / zoom + TILE_SIZE
-
-        min_tx = max(0, int((cam_x - half_w) // TILE_SIZE))
-        max_tx = min(MAP_WIDTH - 1, int((cam_x + half_w) // TILE_SIZE))
-        min_ty = max(0, int((cam_y - half_h) // TILE_SIZE))
-        max_ty = min(MAP_HEIGHT - 1, int((cam_y + half_h) // TILE_SIZE))
-
-        px_tile = int(self.player.center_x // TILE_SIZE)
-        py_tile = int(self.player.center_y // TILE_SIZE)
-        R = VISIBILITY_RADIUS
-        visible = self.compute_visible_tiles()
-
-        for ty in range(min_ty, max_ty + 1):
-            for tx in range(min_tx, max_tx + 1):
-                ddx = tx - px_tile
-                ddy = ty - py_tile
-                dist_t = math.hypot(ddx, ddy)
-
-                if (tx, ty) in visible:
-                    if dist_t < R * 0.55:
-                        continue
-                    alpha = int(180 * (dist_t - R * 0.55) / (R * 0.45))
-                else:
-                    alpha = 220
-
-                if alpha <= 0:
-                    continue
-
-                wx = tx * TILE_SIZE + TILE_SIZE / 2
-                wy = ty * TILE_SIZE + TILE_SIZE / 2
-                arcade.draw_rect_filled(
-                    arcade.XYWH(wx, wy, TILE_SIZE, TILE_SIZE),
-                    (0, 0, 0, alpha),
-                )
-
-    # Отрисовка
+    # ---------- Отрисовка ----------
     def on_draw(self):
         self.clear()
 
+        # 1. Мир под камерой: пол → тени → стены → сущности
         self.camera.use()
-        self.scene.draw()
-        self.draw_fog()
-        self.player.draw_shoulders()
 
+        self.scene["Floor"].draw()
+
+        draw_shadows(
+            player_pos=(self.player.center_x, self.player.center_y),
+            rect_walls=self.scene["Walls"],
+            color=SHADOW_COLOR,
+        )
+
+        self.scene["Walls"].draw()
+        self.scene["Enemies"].draw()
+        self.scene["Player"].draw()
+        self.player.draw_shoulders()
+        self.scene["Effects"].draw()
+
+        # 2. UI поверх, без камеры
         self.gui_camera.use()
         draw_hp_bar(self.player)
         if ENEMIES_ENABLED:
@@ -363,3 +299,12 @@ class Game(arcade.Window):
             draw_overlay("ВЫ ПАЛИ", "Нажмите R для перезапуска", arcade.color.RED)
         if self.victory:
             draw_overlay("ЗАМОК ОЧИЩЕН!", "Нажмите R для перезапуска", arcade.color.GOLD)
+
+
+def main():
+    Game()
+    arcade.run()
+
+
+if __name__ == "__main__":
+    main()
