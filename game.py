@@ -50,7 +50,7 @@ class Game(arcade.Window):
 
         self.setup()
 
-    # ---------- Инициализация ----------
+    # Инициализация
     def setup(self):
         self.scene = arcade.Scene()
         self.scene.add_sprite_list("Floor")
@@ -103,7 +103,7 @@ class Game(arcade.Window):
                 elif ch == "P":
                     self.player_start = (col_idx, row_idx)
 
-    # ---------- Ввод ----------
+    # Ввод
     def on_key_press(self, key, modifiers):
         if self.game_over or self.victory:
             if key == arcade.key.R:
@@ -132,7 +132,7 @@ class Game(arcade.Window):
         if button == arcade.MOUSE_BUTTON_LEFT:
             self.attack()
 
-    # ---------- Атака ----------
+    # Атака
     def attack(self):
         if not self.player.can_attack():
             return
@@ -172,7 +172,7 @@ class Game(arcade.Window):
         for e in to_remove:
             e.remove_from_sprite_lists()
 
-    # ---------- Мышь -> мир ----------
+    # Мышь -> мир
     def _mouse_world_pos(self):
         cam = self.camera.position
         wx = cam.x + (self.mouse_screen_x - SCREEN_WIDTH / 2) / self.camera.zoom
