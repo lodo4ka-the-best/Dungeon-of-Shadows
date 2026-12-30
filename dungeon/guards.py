@@ -18,30 +18,30 @@ class GuardMixin:
         return self.has_los(g["x"], g["y"], self.player_x, self.player_y)
 
     def move_guard(self, g, vx, vy, dt, speed):
-    nx = g["x"] + vx * speed * dt
-    ny = g["y"] + vy * speed * dt
+        nx = g["x"] + vx * speed * dt
+        ny = g["y"] + vy * speed * dt
 
-    if self.guard_in_room(g, nx, g["y"]) and not self.collides(nx, g["y"], GUARD_RADIUS):
-        g["x"] = nx
-    if self.guard_in_room(g, g["x"], ny) and not self.collides(g["x"], ny, GUARD_RADIUS):
-        g["y"] = ny
+        if self.guard_in_room(g, nx, g["y"]) and not self.collides(nx, g["y"], GUARD_RADIUS):
+            g["x"] = nx
+        if self.guard_in_room(g, g["x"], ny) and not self.collides(g["x"], ny, GUARD_RADIUS):
+            g["y"] = ny
 
     def guard_in_room(self, g, x, y):
-    room = g.get("room")
-    if room is None:
-        return True
+        room = g.get("room")
+        if room is None:
+            return True
 
-    # центр и четыре точки по радиусу, иначе при открытой двери
-    # за границу вылезает половина спрайта
-    for px, py in ((x, y),
-                   (x - GUARD_RADIUS, y), (x + GUARD_RADIUS, y),
-                   (x, y - GUARD_RADIUS), (x, y + GUARD_RADIUS)):
-        tx, ty = int(px // TILE), int(py // TILE)
-        if not room.inside(tx, ty):
-            return False
-        if self.grid[ty][tx] == DOOR:
-            return False
-    return True
+        # центр и четыре точки по радиусу, иначе при открытой двери
+        # за границу вылезает половина спрайта
+        for px, py in ((x, y),
+                       (x - GUARD_RADIUS, y), (x + GUARD_RADIUS, y),
+                       (x, y - GUARD_RADIUS), (x, y + GUARD_RADIUS)):
+            tx, ty = int(px // TILE), int(py // TILE)
+            if not room.inside(tx, ty):
+                return False
+            if self.grid[ty][tx] == DOOR:
+                return False
+        return True
 
 
     def update_guards(self, dt):
