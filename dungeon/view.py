@@ -89,6 +89,7 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
         self.level_done = False
         self.game_over = False
         self.show_help = True
+        self.shift_held = False
         self.weapon = "knife"
         self.ammo = 12
         self.ammo_max = 12
@@ -651,12 +652,13 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
 
     def on_key_press(self, key: int, modifiers: int) -> None:
         """Implement on_key_press behavior."""
+        if key in (arcade.key.LSHIFT, arcade.key.RSHIFT):
+            self.shift_held = True
+            return
         if self.game_over or self.level_done:
             if key in (arcade.key.ENTER, arcade.key.SPACE, arcade.key.KEY_1,
                        arcade.key.KEY_2, arcade.key.KEY_3):
                 self.window.show_view(self._contract_menu(self.tier, self.wallet, won=self.level_done))
-            elif key == arcade.key.R and self.game_over:
-                self.setup_level()
             return
         if key in self.DIRS:
             d = self.DIRS[key]
@@ -665,14 +667,6 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
             self.move_stack.append(d)
         elif key == arcade.key.SPACE:
             self.player_attack()
-        elif key == arcade.key.Q:
-            self.weapon = "pistol" if self.weapon == "knife" else "knife"
-            self.toast("Оружие: " + ("пистолет" if self.weapon == "pistol" else "нож"))
-        elif key == arcade.key.F:
-            order = ["frag", "smoke", "flash"]
-            self.grenade_type = order[(order.index(self.grenade_type) + 1) % 3]
-        elif key == arcade.key.R:
-            self.setup_level()
         elif key == arcade.key.E:
             need = self.ammo_max - self.ammo
             take = min(need, self.ammo_reserve)
@@ -682,15 +676,28 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
                 self.toast("Перезарядка")
             else:
                 self.toast("Нет запаса патронов")
-        elif key == arcade.key.H:
-            self.show_help = not self.show_help
 
     def on_key_release(self, key: int, modifiers: int) -> None:
         """Implement on_key_release behavior."""
+        if key in (arcade.key.LSHIFT, arcade.key.RSHIFT):
+            self.shift_held = False
         if key in self.DIRS:
             d = self.DIRS[key]
             if d in self.move_stack:
                 self.move_stack.remove(d)
+
+    def on_mouse_scroll(self, x: float, y: float, scroll_x: float, scroll_y: float) -> None:
+        """Switch weapons or grenade types with the mouse wheel."""
+        if self.game_over or self.level_done or scroll_y == 0:
+            return
+        if self.shift_held:
+            order = ["frag", "smoke", "flash"]
+            direction = 1 if scroll_y > 0 else -1
+            index = order.index(self.grenade_type)
+            self.grenade_type = order[(index + direction) % len(order)]
+        else:
+            self.weapon = "pistol" if scroll_y > 0 else "knife"
+            self.toast("Оружие: " + ("пистолет" if self.weapon == "pistol" else "нож"))
 
     def on_mouse_motion(self, x: float, y: float, dx: float, dy: float) -> None:
         """Implement on_mouse_motion behavior."""
@@ -704,6 +711,13 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
     def on_mouse_press(self, x: float, y: float, button: int, modifiers: int) -> None:
         """Implement on_mouse_press behavior."""
         self.mouse_x, self.mouse_y = x, y
+        if button == arcade.MOUSE_BUTTON_LEFT and 8 <= y <= 38:
+            if SCREEN_WIDTH - 120 <= x <= SCREEN_WIDTH:
+                self.show_help = not self.show_help
+                return
+            if SCREEN_WIDTH - 244 <= x < SCREEN_WIDTH - 120:
+                self.setup_level()
+                return
         if self.game_over or self.level_done:
             return
         if button == arcade.MOUSE_BUTTON_LEFT:
@@ -740,7 +754,7 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
         if self.level_done:
             self.overlay("УРОВЕНЬ ПРОЙДЕН", "ENTER — выбрать контракт", PORTAL_COLOR)
         elif self.game_over:
-            self.overlay("ВЫ ПАЛИ", "R — заново   ENTER — выбрать контракт", (225, 70, 70))
+            self.overlay("ВЫ ПАЛИ", "Кнопка «Перезапуск» — заново   ENTER — выбрать контракт", (225, 70, 70))
 
     def on_screen(self, x: float, y: float, pad: float = TILE * 2) -> bool:
         """Implement on_screen behavior."""
@@ -964,8 +978,14 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
             arcade.draw_text(b["name"], SCREEN_WIDTH / 2, y0 + 26, b["color"], 14, anchor_x="center", bold=True)
         if self.show_help:
             arcade.draw_text(
-                "WASD — ходьба | Мышь — прицел | ЛКМ — атака | ПКМ — граната | E — перезарядка | Q — оружие | F — граната",
+                "WASD — движение | Мышь — прицел | ЛКМ — атака | ПКМ — граната | Колесо — оружие | Shift+колесо — тип гранаты | E — перезарядка",
                 SCREEN_WIDTH / 2, 20, (160, 156, 175), 12, anchor_x="center")
+        for center_x, label in ((SCREEN_WIDTH - 184, "Перезапуск"),
+                                (SCREEN_WIDTH - 60, "Подсказки")):
+            arcade.draw_lrbt_rectangle_filled(center_x - 60, center_x + 60, 8, 38, (30, 32, 50, 220))
+            arcade.draw_lrbt_rectangle_outline(center_x - 60, center_x + 60, 8, 38, (120, 120, 145), 1)
+            arcade.draw_text(label, center_x, 23, (210, 210, 225), 12,
+                             anchor_x="center", anchor_y="center")
         for m in self.messages:
             m[1] -= 1 / 60
             arcade.draw_text(m[0], SCREEN_WIDTH / 2, SCREEN_HEIGHT - 60, TEXT, 18, anchor_x="center")
