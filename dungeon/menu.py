@@ -200,15 +200,14 @@ class ContractMenuView(arcade.View):
             for key in ("name", "level", "desc", "guards", "reward"):
                 t[key].draw()
 
-            # цена: сначала монета, потом текст
+            # цена: монета только у платных контрактов
             cx = (l + r) / 2
-            draw_tex("coin", cx - 34, b + 50, 26, 26)
+            if c["cost"] != 0:
+                draw_tex("coin", cx - 34, b + 50, 26, 26)
             t["cost"].draw()
 
             if not afford:
                 t["short"].draw()
-
-            t["number"].draw()
 
         # нижняя подсказка
         self.hint_text.draw()
