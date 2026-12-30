@@ -4,10 +4,30 @@
 
 ## Запуск
 
+Виртуальное окружение уже создано в `.venv` (Python 3.13).
+
+Windows:
+
 ```bash
-pip install arcade pillow
+run.bat
+```
+
+или вручную:
+
+```bash
+.venv\Scripts\activate
 python main.py
 ```
+
+Пересоздать окружение с нуля:
+
+```bash
+uv venv --python 3.13 .venv
+uv pip install --python .venv\Scripts\python.exe -r requirements.txt
+```
+
+> Внимание: нужен Python 3.10–3.13. На Python 3.14 `pymunk 6.9` (зависимость `arcade 3.x`)
+> не имеет готового wheel и не собирается без MSVC Build Tools.
 
 ## Структура
 
