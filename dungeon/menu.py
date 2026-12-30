@@ -1,5 +1,7 @@
 import math
+
 import arcade
+
 from .config import *
 from .textures import TEX, build_textures, draw_tex
 from .view import DungeonView
@@ -19,79 +21,6 @@ class ContractMenuView(arcade.View):
         self.selected = 0
         self.time = 0.0
 
-        # статичные тексты, создаются один раз
-        self.title_text = arcade.Text(
-            "",
-            SCREEN_WIDTH / 2,
-            SCREEN_HEIGHT - 80,
-            TEXT,
-            38,
-            anchor_x="center",
-            anchor_y="center",
-            bold=True,
-        )
-        self.wallet_text = arcade.Text(
-            "",
-            SCREEN_WIDTH / 2 - 20,
-            SCREEN_HEIGHT - 138,
-            COIN_COLOR,
-            22,
-        )
-        self.hint_text = arcade.Text(
-            "← → / мышь — выбор | ENTER / клик / 1-3 — взять контракт",
-            SCREEN_WIDTH / 2,
-            36,
-            (150, 150, 170),
-            14,
-            anchor_x="center",
-        )
-
-        # тексты для карточек: по одному набору на контракт
-        # Индексы: 0 — имя, 1 — уровень, 2 — описание,
-        # 3 — охранники, 4 — награда, 5 — цена, 6 — «не хватает», 7 — номер
-        self.card_texts = [self._make_card_texts(i) for i in range(3)]
-        self._update_texts()
-
-    def _make_card_texts(self, i):
-        """Создаёт текстовые объекты для карточки контракта i."""
-        return {
-            "name": arcade.Text(
-                "", 0, 0, (15, 15, 25), 28,
-                anchor_x="center", anchor_y="center", bold=True,
-            ),
-            "level": arcade.Text(
-                "", 0, 0, TEXT, 20,
-                anchor_x="center", anchor_y="center",
-            ),
-            "desc": arcade.Text(
-                "", 0, 0, (190, 190, 205), 15,
-                width=self.CARD_W - 50,
-                multiline=True,
-                anchor_x="center",
-                anchor_y="top",
-                align="center",
-            ),
-            "guards": arcade.Text(
-                "", 0, 0, (220, 150, 150), 15,
-                anchor_x="center", anchor_y="center",
-            ),
-            "reward": arcade.Text(
-                "", 0, 0, (150, 220, 160), 15,
-                anchor_x="center", anchor_y="center",
-            ),
-            "cost": arcade.Text(
-                "", 0, 0, COIN_COLOR, 22,
-                anchor_x="center", bold=True,
-            ),
-            "short": arcade.Text(
-                "", 0, 0, (200, 90, 90), 13,
-                anchor_x="center",
-            ),
-            "number": arcade.Text(
-                "", 0, 0, (15, 15, 25), 14,
-            ),
-        }
-
     def next_tier(self, c):
         return self.tier + (c["add"] if self.won else max(0, c["add"] - 1))
 
@@ -104,121 +33,57 @@ class ContractMenuView(arcade.View):
     def on_update(self, dt):
         self.time += dt
 
-    def _update_texts(self):
-        """Обновляет все динамические тексты перед отрисовкой."""
-        self.title_text.text = (
-            "Контракт выполнен!" if self.won else "Выбор контракта"
-        )
-        self.wallet_text.text = str(self.wallet)
-
-        for i, c in enumerate(CONTRACTS):
-            t = self.card_texts[i]
-            l, r, b, top = self.card_rect(i)
-            lift = 8 if i == self.selected else 0
-            b += lift
-            top += lift
-            cx = (l + r) / 2
-
-            t["name"].text = c["name"]
-            t["name"].position = (cx, top - 35)
-
-            t["level"].text = f"Уровень {self.next_tier(c) + 1}"
-            t["level"].position = (cx, top - 105)
-
-            t["desc"].text = c["desc"]
-            t["desc"].position = (cx, top - 160)
-
-            guards = min(6, 2 + self.next_tier(c) // 2)
-            t["guards"].text = f"Охранников в комнате: ~{guards}"
-            t["guards"].position = (cx, b + 130)
-
-            t["reward"].text = f"Награда: x{c['mult']}"
-            t["reward"].position = (cx, b + 100)
-
-            afford = self.wallet >= c["cost"]
-            if c["cost"] == 0:
-                label = "БЕСПЛАТНО"
-                lc = (150, 220, 160)
-                anchor_x = "center"
-                cost_x = cx
-            else:
-                label = str(c["cost"])
-                lc = COIN_COLOR if afford else (200, 90, 90)
-                anchor_x = "left"
-                cost_x = cx - 12  # coin уже нарисован левее
-
-            t["cost"].text = label
-            t["cost"].color = lc
-            t["cost"].anchor_x = anchor_x
-            t["cost"].position = (cost_x, b + 40)
-
-            if not afford:
-                t["short"].text = f"Не хватает {c['cost'] - self.wallet}"
-                t["short"].position = (cx, b + 14)
-
-            t["number"].text = f"[{i + 1}]"
-            t["number"].position = (l + 12, top - 28)
-
     def on_draw(self):
         self.clear()
-        arcade.draw_lrbt_rectangle_filled(
-            0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, (14, 15, 24)
-        )
-
-        self._update_texts()
-
-        # верхняя часть
-        self.title_text.draw()
+        arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, (14, 15, 24))
+        title = "Контракт выполнен!" if self.won else "Выбор контракта"
+        arcade.draw_text(title, SCREEN_WIDTH / 2, SCREEN_HEIGHT - 80, TEXT, 38,
+                         anchor_x="center", anchor_y="center", bold=True)
         draw_tex("coin", SCREEN_WIDTH / 2 - 40, SCREEN_HEIGHT - 128, 28, 28)
-        self.wallet_text.draw()
+        arcade.draw_text(str(self.wallet), SCREEN_WIDTH / 2 - 20, SCREEN_HEIGHT - 138, COIN_COLOR, 22)
 
-        # карточки
         for i, c in enumerate(CONTRACTS):
-            l, r, b, top = self.card_rect(i)
+            l, r, b, t = self.card_rect(i)
             afford = self.wallet >= c["cost"]
             sel = i == self.selected
             lift = 8 if sel else 0
             b += lift
-            top += lift
+            t += lift
             col = c["color"] if afford else (90, 90, 100)
-
-            arcade.draw_lrbt_rectangle_filled(
-                l, r, b, top,
-                (30, 32, 50) if afford else (24, 25, 34),
-            )
-            arcade.draw_lrbt_rectangle_filled(
-                l, r, top - 70, top,
-                (*col, 255 if afford else 140),
-            )
-            arcade.draw_lrbt_rectangle_outline(
-                l, r, b, top,
-                (255, 255, 255) if sel else col,
-                4 if sel else 2,
-            )
-
-            t = self.card_texts[i]
-            for key in ("name", "level", "desc", "guards", "reward"):
-                t[key].draw()
-
-            # цена: монета только у платных контрактов
+            arcade.draw_lrbt_rectangle_filled(l, r, b, t, (30, 32, 50) if afford else (24, 25, 34))
+            arcade.draw_lrbt_rectangle_filled(l, r, t - 70, t, (*col, 255 if afford else 140))
+            arcade.draw_lrbt_rectangle_outline(l, r, b, t, (255, 255, 255) if sel else col, 4 if sel else 2)
             cx = (l + r) / 2
-            if c["cost"] != 0:
+            arcade.draw_text(c["name"], cx, t - 35, (15, 15, 25), 28,
+                             anchor_x="center", anchor_y="center", bold=True)
+            arcade.draw_text(f"Уровень {self.next_tier(c) + 1}", cx, t - 105, TEXT, 20,
+                             anchor_x="center", anchor_y="center")
+            arcade.draw_text(c["desc"], cx, t - 160, (190, 190, 205), 15, width=self.CARD_W - 50,
+                             multiline=True, anchor_x="center", anchor_y="top", align="center")
+            guards = min(6, 2 + self.next_tier(c) // 2)
+            arcade.draw_text(f"Охранников в комнате: ~{guards}", cx, b + 130, (220, 150, 150), 15,
+                             anchor_x="center", anchor_y="center")
+            arcade.draw_text(f"Награда: x{c['mult']}", cx, b + 100, (150, 220, 160), 15,
+                             anchor_x="center", anchor_y="center")
+            if c["cost"] == 0:
+                label, lc = "БЕСПЛАТНО", (150, 220, 160)
+            else:
+                label, lc = str(c["cost"]), COIN_COLOR if afford else (200, 90, 90)
                 draw_tex("coin", cx - 34, b + 50, 26, 26)
-            t["cost"].draw()
-
+            arcade.draw_text(label, cx - (12 if c["cost"] else 0) + (0 if c["cost"] == 0 else 0),
+                             b + 40, lc, 22, anchor_x="center" if c["cost"] == 0 else "left", bold=True)
             if not afford:
-                t["short"].draw()
-
-        # нижняя подсказка
-        self.hint_text.draw()
+                arcade.draw_text(f"Не хватает {c['cost'] - self.wallet}", cx, b + 14, (200, 90, 90), 13,
+                                 anchor_x="center")
+            arcade.draw_text(f"[{i + 1}]", l + 12, t - 28, (15, 15, 25), 14)
+        arcade.draw_text("← → / мышь — выбор   |   ENTER / клик / 1-3 — взять контракт",
+                         SCREEN_WIDTH / 2, 36, (150, 150, 170), 14, anchor_x="center")
 
     def start(self, i):
         c = CONTRACTS[i]
         if self.wallet < c["cost"]:
             return
-        self.window.show_view(
-            DungeonView(self.next_tier(c), self.wallet - c["cost"], c)
-        )
+        self.window.show_view(DungeonView(self.next_tier(c), self.wallet - c["cost"], c))
 
     def on_key_press(self, key, modifiers):
         if key in (arcade.key.LEFT, arcade.key.A):
