@@ -1,7 +1,11 @@
+"""Main dungeon gameplay view and game-state update/rendering logic."""
+
 import math
 import random
+from typing import Any
 
 import arcade
+from arcade.shape_list import ShapeElementList, create_polygon
 
 from .config import *
 from .levelgen import generate_level, reachable
@@ -11,7 +15,11 @@ from .guards import GuardMixin
 
 
 class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
-    def __init__(self, tier=0, wallet=0, contract=None):
+    """Arcade view containing the active dungeon run."""
+
+    def __init__(self, tier: int = 0, wallet: int = 0,
+                 contract: dict[str, Any] | None = None) -> None:
+        """Implement __init__ behavior."""
         super().__init__()
         build_textures()
         self.contract = contract or CONTRACTS[0]
@@ -26,12 +34,14 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
         self.gui_cam = arcade.Camera2D()
         self.setup_level()
 
-    def _contract_menu(self, *args, **kwargs):
+    def _contract_menu(self, *args: Any, **kwargs: Any) -> Any:
+        """Return a contract menu view without a circular import at module load."""
         from .menu import ContractMenuView
         return ContractMenuView(*args, **kwargs)
 
     # Создание уровня
-    def setup_level(self):
+    def setup_level(self) -> None:
+        """Generate the level and initialize all per-run game state."""
         rng = random
         for _ in range(30):
             data = generate_level(self.tier, rng)
@@ -100,7 +110,9 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
                     if t == FALLING:
                         self.falling[(x, y)] = None
 
-        def make_guard(x, y, room, cls_name, boss=False):
+        def make_guard(x: int, y: int, room: Any, cls_name: str,
+                       boss: bool = False) -> dict[str, Any]:
+            """Implement make_guard behavior."""
             c = GUARD_CLASSES[cls_name]
             patrol_tiles = [
                 (room.x0 + 2, room.y0 + 2),
@@ -172,16 +184,20 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
         self.build_segments()
         self.update_visit()
 
-    def free_floor_tiles(self, room, margin=1):
+    def free_floor_tiles(self, room: Any, margin: int = 1) -> list[tuple[int, int]]:
+        """Implement free_floor_tiles behavior."""
         return [(x, y) for y in range(room.y0 + margin, room.y0 + room.h - margin)
                 for x in range(room.x0 + margin, room.x0 + room.w - margin)
                 if self.grid[y][x] == FLOOR]
 
-    def add_pickup(self, tile, kind, grenade=None):
+    def add_pickup(self, tile: tuple[int, int], kind: str,
+                   grenade: str | None = None) -> None:
+        """Implement add_pickup behavior."""
         self.pickups.append({"x": (tile[0] + 0.5) * TILE, "y": (tile[1] + 0.5) * TILE,
                              "kind": kind, "grenade": grenade, "taken": False})
 
-    def place_pickups(self):
+    def place_pickups(self) -> None:
+        """Implement place_pickups behavior."""
         s = self.start_room
         for ox, oy, kind, g in ((2, 0, "coin", None), (3, 0, "coin", None),
                                 (0, 2, "medkit", None), (-2, 0, "grenade", "smoke")):
@@ -202,7 +218,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
                 for t in tiles[:random.randint(1, 3)]:
                     self.add_pickup(t, "coin")
 
-    def place_chests(self):
+    def place_chests(self) -> None:
+        """Implement place_chests behavior."""
         candidates = []
         for r in self.rooms:
             if r.kind in ("start", "exit"):
@@ -216,9 +233,9 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
             self.chests.append({"x": (x + 0.5) * TILE, "y": (y + 0.5) * TILE,
                                 "opened": False, "room": r})
 
-    def open_chest(self, chest):
+    def open_chest(self, chest: dict[str, Any]) -> None:
+        """Implement open_chest behavior."""
         chest["opened"] = True
-        r = chest["room"]
         tile = (int(chest["x"] // TILE), int(chest["y"] // TILE))
         loot = ["cash", "ammo"]
         loot.append(random.choice(["medkit", "frag", "smoke", "flash"]))
@@ -232,12 +249,14 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
                 self.add_pickup((tx, ty), kind, g)
         self.toast("Сундук открыт: лут на полу")
 
-    def update_chests(self):
+    def update_chests(self) -> None:
+        """Implement update_chests behavior."""
         for c in self.chests:
             if not c["opened"] and math.hypot(c["x"] - self.player_x, c["y"] - self.player_y) < 30:
                 self.open_chest(c)
 
-    def build_static_batch(self):
+    def build_static_batch(self) -> None:
+        """Cache the dungeon floor and wall rendering batch."""
         """Статический пол. Стены рисуются отдельно, только когда они видны."""
         batch = ShapeElementList()
         g = self.grid
@@ -253,7 +272,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
         self.reveal_key = None
         self.reveal_list = None
 
-    def wall_tile_shapes(self, x, y):
+    def wall_tile_shapes(self, x: int, y: int) -> list[Any]:
+        """Implement wall_tile_shapes behavior."""
         key = (x, y, self.grid[y][x])
         shapes = self.tile_shapes.get(key)
         if shapes is not None:
@@ -281,16 +301,19 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
         return shapes
 
     # Геометрия
-    def tile_at(self, wx, wy):
+    def tile_at(self, wx: float, wy: float) -> tuple[int, int]:
+        """Implement tile_at behavior."""
         return int(wx // TILE), int(wy // TILE)
 
-    def door_open(self, tx, ty):
+    def door_open(self, tx: int, ty: int) -> bool:
+        """Implement door_open behavior."""
         if (tx, ty) in self.locked_doors:
             return False
         cx, cy = (tx + 0.5) * TILE, (ty + 0.5) * TILE
         return math.hypot(self.player_x - cx, self.player_y - cy) < TILE * 2.3
 
-    def blocked(self, tx, ty):
+    def blocked(self, tx: int, ty: int) -> bool:
+        """Implement blocked behavior."""
         if tx < 0 or ty < 0 or tx >= MAP_W or ty >= MAP_H:
             return True
         t = self.grid[ty][tx]
@@ -298,14 +321,16 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
             return not self.door_open(tx, ty)
         return t == WALL
 
-    def collides(self, x, y, r):
+    def collides(self, x: float, y: float, r: float) -> bool:
+        """Implement collides behavior."""
         for ox, oy in ((-r, -r), (r, -r), (r, r), (-r, r), (0, -r), (0, r), (-r, 0), (r, 0)):
             tx, ty = self.tile_at(x + ox, y + oy)
             if self.blocked(tx, ty):
                 return True
         return False
 
-    def has_los(self, x0, y0, x1, y1):
+    def has_los(self, x0: float, y0: float, x1: float, y1: float) -> bool:
+        """Implement has_los behavior."""
         dx, dy = x1 - x0, y1 - y0
         dist = math.hypot(dx, dy)
         if dist < 1:
@@ -317,19 +342,23 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
                 return False
         return True
 
-    def room_at(self, tx, ty, margin=0):
+    def room_at(self, tx: int, ty: int, margin: int = 0) -> Any:
+        """Implement room_at behavior."""
         for r in self.rooms:
             if r.inside(tx, ty, margin):
                 return r
         return None
 
-    def to_world(self, sx, sy):
+    def to_world(self, sx: float, sy: float) -> tuple[float, float]:
+        """Implement to_world behavior."""
         return self.cam_x + sx - SCREEN_WIDTH / 2, self.cam_y + sy - SCREEN_HEIGHT / 2
 
-    def toast(self, text):
+    def toast(self, text: str) -> None:
+        """Implement toast behavior."""
         self.messages.append([text, 2.2])
 
-    def on_update(self, dt):
+    def on_update(self, dt: float) -> None:
+        """Implement on_update behavior."""
         self.time += dt
         if self.game_over or self.level_done:
             return
@@ -362,7 +391,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
             self.level_done = True
             self.wallet += int((20 + self.tier * 10) * self.contract["mult"])
 
-    def update_player(self, dt):
+    def update_player(self, dt: float) -> None:
+        """Implement update_player behavior."""
         if not self.move_stack:
             return
         dx, dy = self.move_stack[-1]
@@ -373,13 +403,15 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
         if not self.collides(self.player_x, ny, PLAYER_RADIUS):
             self.player_y = ny
 
-    def update_visit(self):
+    def update_visit(self) -> None:
+        """Implement update_visit behavior."""
         tx, ty = self.tile_at(self.player_x, self.player_y)
         r = self.room_at(tx, ty)
         if r:
             r.visited = True
 
-    def set_doors(self, room, closed):
+    def set_doors(self, room: Any, closed: bool) -> None:
+        """Implement set_doors behavior."""
         for x, y in room.doors:
             if 0 <= x < MAP_W and 0 <= y < MAP_H:
                 self.grid[y][x] = DOOR
@@ -391,7 +423,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
         room.locked = closed
         self.build_segments()
 
-    def update_rooms(self):
+    def update_rooms(self) -> None:
+        """Implement update_rooms behavior."""
         tx, ty = self.tile_at(self.player_x, self.player_y)
         for r in self.rooms:
             if r.kind != "enemy":
@@ -408,13 +441,15 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
                 if random.random() < 0.4:
                     self.add_pickup((r.cx + 1, r.cy), "medkit")
 
-    def hurt_player(self, amount):
+    def hurt_player(self, amount: int) -> None:
+        """Implement hurt_player behavior."""
         if self.invuln > 0:
             return
         self.player_hp -= amount
         self.invuln = PLAYER_INVULN
 
-    def update_bullets(self, dt):
+    def update_bullets(self, dt: float) -> None:
+        """Implement update_bullets behavior."""
         for b in self.player_bullets[:]:
             b["x"] += b["vx"] * dt
             b["y"] += b["vy"] * dt
@@ -441,7 +476,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
                 self.hurt_player(b.get("damage", 1))
                 self.guard_bullets.remove(b)
 
-    def update_grenades(self, dt):
+    def update_grenades(self, dt: float) -> None:
+        """Implement update_grenades behavior."""
         for s in self.smokes[:]:
             s["life"] -= dt
             if s["life"] <= 0:
@@ -458,7 +494,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
             if p["life"] <= 0:
                 self.particles.remove(p)
 
-    def update_traps(self, dt):
+    def update_traps(self, dt: float) -> None:
+        """Implement update_traps behavior."""
         t = self.tile_at(self.player_x, self.player_y)
         kind = self.hazards.get(t)
         if kind == LAVA:
@@ -481,7 +518,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
             else:
                 self.falling[tile] = timer
 
-    def update_pickups(self):
+    def update_pickups(self) -> None:
+        """Implement update_pickups behavior."""
         for p in self.pickups:
             if p["taken"]:
                 continue
@@ -513,7 +551,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
                 self.toast("+12 патронов")
 
     # Бой
-    def player_attack(self):
+    def player_attack(self) -> None:
+        """Implement player_attack behavior."""
         if self.attack_cd > 0:
             return
         if self.weapon == "knife":
@@ -562,7 +601,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
                 if g["alive"] and math.hypot(g["x"] - self.player_x, g["y"] - self.player_y) < 500:
                     g["state"], g["target"] = "search", (self.player_x, self.player_y)
 
-    def throw_grenade(self):
+    def throw_grenade(self) -> None:
+        """Implement throw_grenade behavior."""
         if self.throw_cd > 0:
             return
         kind = self.grenade_type
@@ -581,7 +621,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
             tx, ty = nx, ny
         self.grenades.append({"x": tx, "y": ty, "life": 0.55, "kind": kind})
 
-    def detonate(self, gr):
+    def detonate(self, gr: dict[str, Any]) -> None:
+        """Implement detonate behavior."""
         if gr["kind"] == "smoke":
             self.smokes.append({"x": gr["x"], "y": gr["y"], "radius": 130, "life": 6.0})
         elif gr["kind"] == "flash":
@@ -608,7 +649,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
             arcade.key.A: (-1, 0), arcade.key.LEFT: (-1, 0),
             arcade.key.D: (1, 0), arcade.key.RIGHT: (1, 0)}
 
-    def on_key_press(self, key, modifiers):
+    def on_key_press(self, key: int, modifiers: int) -> None:
+        """Implement on_key_press behavior."""
         if self.game_over or self.level_done:
             if key in (arcade.key.ENTER, arcade.key.SPACE, arcade.key.KEY_1,
                        arcade.key.KEY_2, arcade.key.KEY_3):
@@ -643,19 +685,24 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
         elif key == arcade.key.H:
             self.show_help = not self.show_help
 
-    def on_key_release(self, key, modifiers):
+    def on_key_release(self, key: int, modifiers: int) -> None:
+        """Implement on_key_release behavior."""
         if key in self.DIRS:
             d = self.DIRS[key]
             if d in self.move_stack:
                 self.move_stack.remove(d)
 
-    def on_mouse_motion(self, x, y, dx, dy):
+    def on_mouse_motion(self, x: float, y: float, dx: float, dy: float) -> None:
+        """Implement on_mouse_motion behavior."""
         self.mouse_x, self.mouse_y = x, y
 
-    def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
+    def on_mouse_drag(self, x: float, y: float, dx: float, dy: float,
+                      buttons: int, modifiers: int) -> None:
+        """Implement on_mouse_drag behavior."""
         self.mouse_x, self.mouse_y = x, y
 
-    def on_mouse_press(self, x, y, button, modifiers):
+    def on_mouse_press(self, x: float, y: float, button: int, modifiers: int) -> None:
+        """Implement on_mouse_press behavior."""
         self.mouse_x, self.mouse_y = x, y
         if self.game_over or self.level_done:
             return
@@ -665,10 +712,13 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
             self.throw_grenade()
 
     # Отрисовка
-    def rect(self, cx, cy, w, h, color):
+    def rect(self, cx: float, cy: float, w: float, h: float,
+             color: tuple[int, ...]) -> None:
+        """Implement rect behavior."""
         arcade.draw_lrbt_rectangle_filled(cx - w / 2, cx + w / 2, cy - h / 2, cy + h / 2, color)
 
-    def on_draw(self):
+    def on_draw(self) -> None:
+        """Implement on_draw behavior."""
         self.clear()
         self.world_cam.position = (self.cam_x, self.cam_y)
         self.world_cam.use()
@@ -692,11 +742,13 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
         elif self.game_over:
             self.overlay("ВЫ ПАЛИ", "R — заново   ENTER — выбрать контракт", (225, 70, 70))
 
-    def on_screen(self, x, y, pad=TILE * 2):
+    def on_screen(self, x: float, y: float, pad: float = TILE * 2) -> bool:
+        """Implement on_screen behavior."""
         return (abs(x - self.cam_x) < SCREEN_WIDTH / 2 + pad and
                 abs(y - self.cam_y) < SCREEN_HEIGHT / 2 + pad)
 
-    def draw_hazards(self):
+    def draw_hazards(self) -> None:
+        """Implement draw_hazards behavior."""
         for (tx, ty), kind in self.hazards.items():
             cx, cy = (tx + 0.5) * TILE, (ty + 0.5) * TILE
             if not self.on_screen(cx, cy):
@@ -721,7 +773,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
                                                    cy - TILE / 2 + 2, cy + TILE / 2 - 2,
                                                    (255, 140, 70) if warn else (60, 50, 46), 2)
 
-    def draw_chests(self):
+    def draw_chests(self) -> None:
+        """Implement draw_chests behavior."""
         for c in self.chests:
             if not self.on_screen(c["x"], c["y"]) or not self.point_visible(c["x"], c["y"]):
                 continue
@@ -729,7 +782,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
             if not c["opened"]:
                 arcade.draw_circle_filled(c["x"], c["y"] - 16, 3, (255, 230, 120))
 
-    def draw_doors(self):
+    def draw_doors(self) -> None:
+        """Implement draw_doors behavior."""
         for x, y in self.room_doors:
             cx, cy = (x + 0.5) * TILE, (y + 0.5) * TILE
             if not self.on_screen(cx, cy) or not self.point_visible(cx, cy):
@@ -746,7 +800,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
                                                    (220, 130, 90), 2)
                 self.rect(cx, cy, 5, TILE - 8, (50, 35, 30))
 
-    def draw_portal(self):
+    def draw_portal(self) -> None:
+        """Implement draw_portal behavior."""
         px, py = self.portal
         if not self.on_screen(px, py):
             return
@@ -757,7 +812,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
         arcade.draw_circle_outline(px, py, 24 * pulse, col, 3)
         arcade.draw_circle_outline(px, py, 14 * pulse, col, 2)
 
-    def draw_pickups(self):
+    def draw_pickups(self) -> None:
+        """Implement draw_pickups behavior."""
         for p in self.pickups:
             if p["taken"] or not self.on_screen(p["x"], p["y"]):
                 continue
@@ -784,7 +840,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
 
     # Слепая зона: прямые из игрока через углы стен
 
-    def draw_guards(self):
+    def draw_guards(self) -> None:
+        """Implement draw_guards behavior."""
         for g in self.guards:
             if not g["alive"] or not self.on_screen(g["x"], g["y"]):
                 continue
@@ -823,7 +880,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
             if g["stun"] > 0:
                 arcade.draw_text("!", x, y + 20, (255, 245, 150), 16, anchor_x="center")
 
-    def draw_projectiles(self):
+    def draw_projectiles(self) -> None:
+        """Implement draw_projectiles behavior."""
         for b in self.player_bullets:
             if self.point_visible(b["x"], b["y"]):
                 arcade.draw_circle_filled(b["x"], b["y"], 4, (255, 240, 180))
@@ -840,7 +898,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
             if self.point_visible(p["x"], p["y"]):
                 arcade.draw_circle_filled(p["x"], p["y"], 3, p["color"])
 
-    def draw_player(self):
+    def draw_player(self) -> None:
+        """Implement draw_player behavior."""
         if self.invuln > 0 and int(self.time * 20) % 2 == 0:
             return
         x, y = self.player_x, self.player_y
@@ -851,7 +910,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
         arcade.draw_line(x + math.cos(self.aim) * 14, y + math.sin(self.aim) * 14, ex, ey,
                          (230, 235, 245) if self.weapon == "knife" else (70, 70, 85), 4)
 
-    def draw_minimap(self):
+    def draw_minimap(self) -> None:
+        """Implement draw_minimap behavior."""
         s = 1.7
         ox, oy = SCREEN_WIDTH - 20 - MAP_W * s, SCREEN_HEIGHT - 20 - MAP_H * s
         arcade.draw_lrbt_rectangle_filled(ox - 4, ox + MAP_W * s + 4, oy - 4, oy + MAP_H * s + 4, (8, 8, 14, 190))
@@ -872,7 +932,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
         px, py = self.player_x / TILE, self.player_y / TILE
         arcade.draw_circle_filled(ox + px * s, oy + py * s, 3, (255, 255, 255))
 
-    def draw_ui(self):
+    def draw_ui(self) -> None:
+        """Implement draw_ui behavior."""
         for i in range(PLAYER_MAX_HP):
             c = (225, 60, 60) if i < self.player_hp else (62, 26, 26)
             x, y, r = 40 + i * 34, SCREEN_HEIGHT - 40, 11
@@ -910,7 +971,9 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
             arcade.draw_text(m[0], SCREEN_WIDTH / 2, SCREEN_HEIGHT - 60, TEXT, 18, anchor_x="center")
         self.messages = [m for m in self.messages if m[1] > 0]
 
-    def overlay(self, title, subtitle, color):
+    def overlay(self, title: str, subtitle: str,
+                color: tuple[int, ...]) -> None:
+        """Implement overlay behavior."""
         arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, (0, 0, 0, 185))
         arcade.draw_text(title, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + 30, color, 54,
                          anchor_x="center", anchor_y="center", bold=True)
