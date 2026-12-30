@@ -1,11 +1,17 @@
+"""Guard behavior, movement, combat, and room-boundary enforcement."""
+
 import math
 import random
+from typing import Any
 
 from .config import *
 
 
 class GuardMixin:
-    def can_guard_see(self, g):
+    """Mixin that implements guard perception and state transitions."""
+
+    def can_guard_see(self, g: dict[str, Any]) -> bool:
+        """Return whether a guard can currently see the player."""
         dx, dy = self.player_x - g["x"], self.player_y - g["y"]
         dist = math.hypot(dx, dy)
         if dist > g["view_dist"] or g["stun"] > 0:
@@ -17,25 +23,34 @@ class GuardMixin:
                 return False
         return self.has_los(g["x"], g["y"], self.player_x, self.player_y)
 
-    def move_guard(self, g, vx, vy, dt, speed):
+    def move_guard(self, g: dict[str, Any], vx: float, vy: float,
+                   dt: float, speed: float) -> None:
+        """Move a guard while preserving the guard's assigned-room boundary."""
         nx = g["x"] + vx * speed * dt
         ny = g["y"] + vy * speed * dt
+        radius = GUARD_RADIUS * g.get("scale", 1.0)
 
-        if self.guard_in_room(g, nx, g["y"]) and not self.collides(nx, g["y"], GUARD_RADIUS):
+        if self.guard_in_room(g, nx, g["y"]) and not self.collides(nx, g["y"], radius):
             g["x"] = nx
-        if self.guard_in_room(g, g["x"], ny) and not self.collides(g["x"], ny, GUARD_RADIUS):
+        if self.guard_in_room(g, g["x"], ny) and not self.collides(g["x"], ny, radius):
             g["y"] = ny
 
-    def guard_in_room(self, g, x, y):
+    def guard_in_room(self, g: dict[str, Any], x: float, y: float) -> bool:
+        """Return whether a guard and its radius remain in its assigned room."""
         room = g.get("room")
         if room is None:
             return True
 
         # центр и четыре точки по радиусу, иначе при открытой двери
         # за границу вылезает половина спрайта
+        radius = GUARD_RADIUS * g.get("scale", 1.0)
         for px, py in ((x, y),
-                       (x - GUARD_RADIUS, y), (x + GUARD_RADIUS, y),
-                       (x, y - GUARD_RADIUS), (x, y + GUARD_RADIUS)):
+                       (x - radius, y), (x + radius, y),
+                       (x, y - radius), (x, y + radius),
+                       (x - radius * 0.707, y - radius * 0.707),
+                       (x - radius * 0.707, y + radius * 0.707),
+                       (x + radius * 0.707, y - radius * 0.707),
+                       (x + radius * 0.707, y + radius * 0.707)):
             tx, ty = int(px // TILE), int(py // TILE)
             if not room.inside(tx, ty):
                 return False
@@ -44,7 +59,8 @@ class GuardMixin:
         return True
 
 
-    def update_guards(self, dt):
+    def update_guards(self, dt: float) -> None:
+        """Update all guard states and actions for one frame."""
         for g in self.guards:
             if not g["alive"]:
                 continue
@@ -65,7 +81,7 @@ class GuardMixin:
                 g["search_timer"] = 3.0
 
             if g["stun"] > 0:
-                if dist < PLAYER_RADIUS + GUARD_RADIUS + 2:
+                if dist < PLAYER_RADIUS + GUARD_RADIUS * g.get("scale", 1.0) + 2:
                     self.hurt_player(1)
                 continue
 
@@ -94,9 +110,15 @@ class GuardMixin:
                 # Чёткий маршрут: патрульный обходит заданные точки комнаты.
                 if g["state"] == "return":
                     target = g["patrol"][g["patrol_i"]]
-                    if math.hypot(target[0] - g["x"], target[1] - g["y"]) < 10:
+                    rdx = target[0] - g["x"]
+                    rdy = target[1] - g["y"]
+                    rd = math.hypot(rdx, rdy)
+                    if rd < 10:
                         g["state"] = "patrol"
-                if g["state"] != "return":
+                    elif rd > 0:
+                        g["angle"] += angle_diff(math.atan2(rdy, rdx), g["angle"]) * min(1, dt * 4)
+                        self.move_guard(g, rdx / rd, rdy / rd, dt, g["speed"] * 0.6)
+                else:
                     if g["patrol_pause"] > 0:
                         g["patrol_pause"] -= dt
                     else:
@@ -110,10 +132,11 @@ class GuardMixin:
                             g["angle"] += angle_diff(math.atan2(tdy, tdx), g["angle"]) * min(1, dt * 4)
                             self.move_guard(g, tdx / td, tdy / td, dt, g["speed"] * 0.6)
 
-            if dist < PLAYER_RADIUS + GUARD_RADIUS + 2:
+            if dist < PLAYER_RADIUS + GUARD_RADIUS * g.get("scale", 1.0) + 2:
                 self.hurt_player(1)
 
-    def guard_shoot(self, g):
+    def guard_shoot(self, g: dict[str, Any]) -> None:
+        """Create the guard's projectiles using its class-specific pattern."""
         g["shoot_cd"] = g["shoot_cd"] if g["shoot_cd"] > 0 else 0
         shots = 1
         spread = 0.06
@@ -133,7 +156,8 @@ class GuardMixin:
                 "damage": g["damage"], "color": g["color"],
             })
 
-    def kill_guard(self, g):
+    def kill_guard(self, g: dict[str, Any]) -> None:
+        """Remove a guard and spawn its loot or particles."""
         if not g["alive"]:
             return
         g["alive"] = False

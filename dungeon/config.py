@@ -21,14 +21,6 @@ Dungeon of Shadows — 2D top-down в духе Soul Knight (Arcade 3.x).
 """
 
 import math
-import random
-from bisect import bisect_left
-from collections import deque
-
-import arcade
-from PIL import Image, ImageDraw
-from arcade.shape_list import ShapeElementList, create_polygon, create_triangles_filled_with_colors
-
 # Настройки
 SCREEN_WIDTH = 1280
 SCREEN_HEIGHT = 720
@@ -107,7 +99,8 @@ PORTAL_COLOR = (150, 110, 255)
 TEXT = (225, 222, 235)
 
 
-def angle_diff(a, b):
+def angle_diff(a: float, b: float) -> float:
+    """Normalize the shortest angular difference into [-pi, pi]."""
     d = a - b
     while d > math.pi:
         d -= 2 * math.pi

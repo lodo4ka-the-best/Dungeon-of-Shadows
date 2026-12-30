@@ -1,12 +1,16 @@
-import math
-import random
+"""Procedural dungeon level generation and reachability helpers."""
+
 from collections import deque
+from typing import Any
 
 from .config import *
 
 
 class Room:
-    def __init__(self, cell, kind, w, h):
+    """A rectangular room in the dungeon tile grid."""
+
+    def __init__(self, cell: tuple[int, int], kind: str, w: int, h: int) -> None:
+        """Implement __init__ behavior."""
         self.cell = cell
         self.kind = kind  # start / enemy / treasure / exit
         self.w = w
@@ -20,12 +24,14 @@ class Room:
         self.cleared = kind != "enemy"
         self.visited = False
 
-    def inside(self, tx, ty, margin=0):
+    def inside(self, tx: int, ty: int, margin: int = 0) -> bool:
+        """Return whether a tile lies inside the room bounds."""
         return (self.x0 + margin <= tx < self.x0 + self.w - margin and
                 self.y0 + margin <= ty < self.y0 + self.h - margin)
 
 
-def _random_path(length, rng):
+def _random_path(length: int, rng: Any) -> list[tuple[int, int]]:
+    """Implement _random_path behavior."""
     for _ in range(400):
         cur = (rng.randrange(GRID_W), rng.randrange(GRID_H))
         path = [cur]
@@ -44,7 +50,7 @@ def _random_path(length, rng):
     return [(0, 0), (1, 0), (2, 0), (3, 0)]
 
 
-def generate_level(tier, rng):
+def generate_level(tier: int, rng: Any) -> dict[str, Any]:
     """Возвращает dict: grid, rooms, links, start, exit_room."""
     grid = [[WALL] * MAP_W for _ in range(MAP_H)]
     length = min(5 + tier, 12)
@@ -153,7 +159,9 @@ def generate_level(tier, rng):
             "corridors": corridors}
 
 
-def reachable(grid, start, goal):
+def reachable(grid: list[list[int]], start: tuple[int, int],
+              goal: tuple[int, int]) -> bool:
+    """Implement reachable behavior."""
     q = deque([start])
     seen = {start}
     while q:
