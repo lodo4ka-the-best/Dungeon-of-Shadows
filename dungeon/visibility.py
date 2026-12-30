@@ -1,19 +1,25 @@
+"""Line-of-sight, darkness, and reveal rendering helpers."""
+
 import math
 from bisect import bisect_left
+from typing import Any
 
 import arcade
-from arcade.shape_list import ShapeElementList, create_polygon, create_triangles_filled_with_colors
+from arcade.shape_list import ShapeElementList, create_triangles_filled_with_colors
 
 from .config import *
 
 
 class VisibilityMixin:
-    def build_segments(self):
+    """Mixin that computes and draws player visibility."""
+
+    def build_segments(self) -> None:
         """Отрезки границ стен ровно по краям клеток (прямые идут через настоящие углы)
         и список клеток стен, которые могут быть показаны."""
         g = self.grid
 
-        def blk(x, y):
+        def blk(x: int, y: int) -> bool:
+            """Implement blk behavior."""
             return x < 0 or y < 0 or x >= MAP_W or y >= MAP_H or g[y][x] == WALL
 
         seg_h, seg_v = [], []
@@ -77,7 +83,7 @@ class VisibilityMixin:
         self.vis_cache = None
         self.reveal_key = None
 
-    def compute_visibility(self):
+    def compute_visibility(self) -> list[tuple[float, float, float, float, bool]]:
         """Многоугольник видимости: лучи через концы близких отрезков стен."""
         px, py = self.player_x, self.player_y
         R = VIS_RANGE
@@ -136,7 +142,8 @@ class VisibilityMixin:
             poly.append((a, dx, dy, best, best < R - 0.5))
         return poly
 
-    def build_darkness(self):
+    def build_darkness(self) -> tuple[Any, Any, list[float], list[float]]:
+        """Build or reuse the cached darkness shape."""
         key = (round(self.player_x, 1), round(self.player_y, 1))
         if self.vis_cache is not None and self.vis_cache[0] == key:
             return self.vis_cache
@@ -168,7 +175,7 @@ class VisibilityMixin:
         self.vis_cache = (key, shape, angs, dists)
         return self.vis_cache
 
-    def point_visible(self, x, y):
+    def point_visible(self, x: float, y: float) -> bool:
         """Лежит ли точка внутри многоугольника видимости."""
         _, _, angs, dists = self.vis_cache
         dx, dy = x - self.player_x, y - self.player_y
@@ -180,7 +187,7 @@ class VisibilityMixin:
         n = len(angs)
         return d <= max(dists[(i - 1) % n], dists[i % n]) + 1.5
 
-    def draw_revealed_walls(self):
+    def draw_revealed_walls(self) -> None:
         """Стены рисуются поверх темноты только там, где их видно."""
         px, py = self.player_x, self.player_y
         lim = (VIS_RANGE + TILE) ** 2
@@ -220,11 +227,13 @@ class VisibilityMixin:
             self.reveal_key = key
         self.reveal_list.draw()
 
-    def draw_darkness(self):
+    def draw_darkness(self) -> None:
+        """Draw darkness and nearby revealed walls."""
         self.build_darkness()[1].draw()
         self.draw_revealed_walls()
 
-    def draw_patrol_routes(self):
+    def draw_patrol_routes(self) -> None:
+        """Draw patrol routes for guards in nearby rooms."""
         for g in self.guards:
             if not g["alive"]:
                 continue
