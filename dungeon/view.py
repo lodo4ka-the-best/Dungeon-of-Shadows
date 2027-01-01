@@ -32,6 +32,8 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
         self.messages = []
         self.world_cam = arcade.Camera2D()
         self.gui_cam = arcade.Camera2D()
+        self._overlay_title = None
+        self._overlay_subtitle = None
         self.setup_level()
 
     def _contract_menu(self, *args: Any, **kwargs: Any) -> Any:
@@ -139,6 +141,10 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
                 "stun": 0.0, "flash": 0.0, "key": False, "alive": True,
                 "patrol": patrol, "patrol_i": random.randrange(len(patrol)),
                 "patrol_pause": 0.0, "search_timer": 0.0,
+                "name_text": arcade.Text(c["name"], 0, 0, c["color"], 12,
+                                         anchor_x="center", bold=True),
+                "stun_text": arcade.Text("!", 0, 0, (255, 245, 150), 16,
+                                         anchor_x="center"),
             }
 
         enemy_rooms = [r for r in self.rooms if r.kind == "enemy"]
@@ -184,6 +190,41 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
         self.vis_cache = None
         self.build_segments()
         self.update_visit()
+        self._setup_text()
+
+    def _setup_text(self) -> None:
+        """Create HUD/static Text objects once per level."""
+        self._wallet_text = arcade.Text(
+            str(self.wallet), 68, SCREEN_HEIGHT - 80, COIN_COLOR, 18)
+        self._level_text = arcade.Text(
+            f"Уровень {self.tier + 1} — {self.contract['name']}",
+            36, SCREEN_HEIGHT - 108, TEXT, 16)
+        self._key_text = arcade.Text(
+            "Ключ: " + ("есть" if self.key_owned else "нет"),
+            36, SCREEN_HEIGHT - 134,
+            KEY_COLOR if self.key_owned else (150, 142, 142), 15)
+        self._weapon_text = arcade.Text(
+            "Оружие: " + ("нож" if self.weapon == "knife" else "пистолет"),
+            36, SCREEN_HEIGHT - 160, TEXT, 15)
+        self._grenade_text = arcade.Text(
+            f"Граната: {self.grenade_type} x{self.grenade_inv[self.grenade_type]}",
+            36, SCREEN_HEIGHT - 186, GRENADE_COLOR, 15)
+        self._ammo_text = arcade.Text(
+            f"Патроны: {self.ammo} / {self.ammo_reserve}",
+            36, SCREEN_HEIGHT - 212, (225, 205, 130), 15)
+        self._boss_hud_text = arcade.Text(
+            "", SCREEN_WIDTH / 2, SCREEN_HEIGHT - 26,
+            (255, 255, 255), 14, anchor_x="center", bold=True)
+        self._help_text = arcade.Text(
+            "WASD — движение | Мышь — прицел | ЛКМ — атака | ПКМ — граната | "
+            "Колесо — оружие | Shift+колесо — тип гранаты | E — перезарядка",
+            SCREEN_WIDTH / 2, 20, (160, 156, 175), 12, anchor_x="center")
+        self._restart_label = arcade.Text(
+            "Перезапуск", SCREEN_WIDTH - 184, 23, (210, 210, 225), 12,
+            anchor_x="center", anchor_y="center")
+        self._help_label = arcade.Text(
+            "Подсказки", SCREEN_WIDTH - 60, 23, (210, 210, 225), 12,
+            anchor_x="center", anchor_y="center")
 
     def free_floor_tiles(self, room: Any, margin: int = 1) -> list[tuple[int, int]]:
         """Implement free_floor_tiles behavior."""
@@ -356,7 +397,11 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
 
     def toast(self, text: str) -> None:
         """Implement toast behavior."""
-        self.messages.append([text, 2.2])
+        self.messages.append([
+            arcade.Text(text, SCREEN_WIDTH / 2, SCREEN_HEIGHT - 60,
+                        TEXT, 18, anchor_x="center"),
+            2.2,
+        ])
 
     def on_update(self, dt: float) -> None:
         """Implement on_update behavior."""
@@ -887,12 +932,13 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
             arcade.draw_texture_rect(TEX[name], arcade.XYWH(x, y + 2, 44 * scale, 44 * scale),
                                      color=tint, pixelated=True)
             if g["boss"]:
-                arcade.draw_text(g["name"], x, y + 34 * scale, g["color"], 12,
-                                 anchor_x="center", bold=True)
+                g["name_text"].position = (x, y + 34 * scale)
+                g["name_text"].draw()
             if g["key"]:
                 draw_tex("key", x, y + 30, 20, 20)
             if g["stun"] > 0:
-                arcade.draw_text("!", x, y + 20, (255, 245, 150), 16, anchor_x="center")
+                g["stun_text"].position = (x, y + 20)
+                g["stun_text"].draw()
 
     def draw_projectiles(self) -> None:
         """Implement draw_projectiles behavior."""
@@ -955,16 +1001,22 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
             arcade.draw_circle_filled(x + r / 2.3, y + r / 4, r / 1.8, c)
             arcade.draw_triangle_filled(x - r, y + r / 6, x + r, y + r / 6, x, y - r, c)
         draw_tex("coin", 48, SCREEN_HEIGHT - 70, 24, 24)
-        arcade.draw_text(str(self.wallet), 68, SCREEN_HEIGHT - 80, COIN_COLOR, 18)
-        arcade.draw_text(f"Уровень {self.tier + 1} — {self.contract['name']}", 36, SCREEN_HEIGHT - 108, TEXT, 16)
-        arcade.draw_text("Ключ: " + ("есть" if self.key_owned else "нет"), 36, SCREEN_HEIGHT - 134,
-                         KEY_COLOR if self.key_owned else (150, 142, 142), 15)
-        arcade.draw_text("Оружие: " + ("нож" if self.weapon == "knife" else "пистолет"),
-                         36, SCREEN_HEIGHT - 160, TEXT, 15)
-        arcade.draw_text(f"Граната: {self.grenade_type} x{self.grenade_inv[self.grenade_type]}",
-                         36, SCREEN_HEIGHT - 186, GRENADE_COLOR, 15)
-        arcade.draw_text(f"Патроны: {self.ammo} / {self.ammo_reserve}",
-                         36, SCREEN_HEIGHT - 212, (225, 205, 130), 15)
+
+        # Динамический текст HUD обновляется через .text / .color
+        self._wallet_text.text = str(self.wallet)
+        self._key_text.text = "Ключ: " + ("есть" if self.key_owned else "нет")
+        self._key_text.color = KEY_COLOR if self.key_owned else (150, 142, 142)
+        self._weapon_text.text = "Оружие: " + ("нож" if self.weapon == "knife" else "пистолет")
+        self._grenade_text.text = f"Граната: {self.grenade_type} x{self.grenade_inv[self.grenade_type]}"
+        self._ammo_text.text = f"Патроны: {self.ammo} / {self.ammo_reserve}"
+
+        self._wallet_text.draw()
+        self._level_text.draw()
+        self._key_text.draw()
+        self._weapon_text.draw()
+        self._grenade_text.draw()
+        self._ammo_text.draw()
+
         bosses = [g for g in self.guards if g["alive"] and g["boss"] and self.point_visible(g["x"], g["y"])]
         if bosses:
             b = bosses[0]
@@ -975,27 +1027,38 @@ class DungeonView(VisibilityMixin, GuardMixin, arcade.View):
             k = max(0.0, b["hp"] / b["max_hp"])
             arcade.draw_lrbt_rectangle_filled(x0 + 2, x0 + 2 + (w - 4) * k, y0 + 2, y0 + 16, b["color"])
             arcade.draw_lrbt_rectangle_outline(x0, x0 + w, y0, y0 + 18, (230, 160, 160), 2)
-            arcade.draw_text(b["name"], SCREEN_WIDTH / 2, y0 + 26, b["color"], 14, anchor_x="center", bold=True)
+            self._boss_hud_text.text = b["name"]
+            self._boss_hud_text.color = b["color"]
+            self._boss_hud_text.draw()
+
         if self.show_help:
-            arcade.draw_text(
-                "WASD — движение | Мышь — прицел | ЛКМ — атака | ПКМ — граната | Колесо — оружие | Shift+колесо — тип гранаты | E — перезарядка",
-                SCREEN_WIDTH / 2, 20, (160, 156, 175), 12, anchor_x="center")
-        for center_x, label in ((SCREEN_WIDTH - 184, "Перезапуск"),
-                                (SCREEN_WIDTH - 60, "Подсказки")):
+            self._help_text.draw()
+
+        for center_x in (SCREEN_WIDTH - 184, SCREEN_WIDTH - 60):
             arcade.draw_lrbt_rectangle_filled(center_x - 60, center_x + 60, 8, 38, (30, 32, 50, 220))
             arcade.draw_lrbt_rectangle_outline(center_x - 60, center_x + 60, 8, 38, (120, 120, 145), 1)
-            arcade.draw_text(label, center_x, 23, (210, 210, 225), 12,
-                             anchor_x="center", anchor_y="center")
+        self._restart_label.draw()
+        self._help_label.draw()
+
         for m in self.messages:
             m[1] -= 1 / 60
-            arcade.draw_text(m[0], SCREEN_WIDTH / 2, SCREEN_HEIGHT - 60, TEXT, 18, anchor_x="center")
+            m[0].draw()
         self.messages = [m for m in self.messages if m[1] > 0]
 
     def overlay(self, title: str, subtitle: str,
                 color: tuple[int, ...]) -> None:
         """Implement overlay behavior."""
         arcade.draw_lrbt_rectangle_filled(0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, (0, 0, 0, 185))
-        arcade.draw_text(title, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + 30, color, 54,
-                         anchor_x="center", anchor_y="center", bold=True)
-        arcade.draw_text(subtitle, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 - 40, (225, 225, 225), 19,
-                         anchor_x="center", anchor_y="center")
+        if self._overlay_title is None:
+            self._overlay_title = arcade.Text(
+                title, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 + 30,
+                color, 54, anchor_x="center", anchor_y="center", bold=True)
+            self._overlay_subtitle = arcade.Text(
+                subtitle, SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2 - 40,
+                (225, 225, 225), 19, anchor_x="center", anchor_y="center")
+        else:
+            self._overlay_title.text = title
+            self._overlay_title.color = color
+            self._overlay_subtitle.text = subtitle
+        self._overlay_title.draw()
+        self._overlay_subtitle.draw()
